@@ -1,0 +1,5 @@
+jupyter
+pandas
+openpyxl
+itables>=2.2
+matplotlib

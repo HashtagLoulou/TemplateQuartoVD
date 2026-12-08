@@ -1,0 +1,350 @@
+---
+title: "Titre du document  \nSous-titre éventuel"
+subtitle: "Direction de l'énergie du Canton de Vaud (DGE-DIREN)"
+author: "Unité données, indicateurs et politique"
+date: today
+date-format: "D MMMM YYYY"
+lang: fr
+language:
+  title-block-author-single: "Rédaction"
+jupyter: python3
+crossref:
+  tbl-title: "Tableau"
+  tbl-prefix: "tableau"
+  fig-prefix: "figure"
+execute:
+  echo: false
+  warning: false
+format:
+  html:
+    embed-resources: true
+    theme: cerulean
+    toc: true
+    toc-expand: 1
+    toc-depth: 4
+    toc-title: "Contenu"
+    toc-location: left
+    number-sections: true
+    anchor-sections: true
+    fontsize: 14pt
+    page-layout: full
+    code-fold: true
+    code-tools: true
+    include-in-header:
+      text: |
+        <style>
+        /* Thème DGE-DIREN */
+        .header-section-number { color: #DCDCDC; }
+
+        .main-container {
+          max-width: 1800px;
+          margin-left: auto;
+          margin-right: auto;
+          text-align: justify;
+        }
+
+        .nav-pills .nav-link.active,
+        .nav-pills .show > .nav-link {
+          color: #fff;
+          background-color: #3A862D;
+        }
+
+        a { color: #3A862D; }
+
+        h1.title {
+          background-color: transparent;
+          color: midnightblue;
+          font-weight: bold;
+        }
+
+        h1 {
+          font-size: 18pt;
+          color: white;
+          background-color: #3A862D;
+          text-align: center;
+        }
+
+        h2 {
+          font-size: 16pt;
+          color: midnightblue;
+          font-weight: bold;
+          text-align: center;
+        }
+
+        h3, h4, h5 {
+          font-size: 16pt;
+          font-weight: bold;
+          color: midnightblue;
+        }
+
+        .vars-display { font-size: 14pt; }
+        </style>
+    other-links:
+      - text: DGE-DIREN
+        href: 'https://www.vd.ch/toutes-les-autorites/departements/departement-de-la-jeunesse-de-lenvironnement-et-de-la-securite-djes/direction-generale-de-lenvironnement-dge/diren-energie'
+editor:
+  markdown:
+    wrap: sentence
+---
+
+```{python}
+#| label: setup
+#| include: false
+
+from datetime import date
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import pandas as pd
+import itables.options as itopt
+from itables import init_notebook_mode, show
+
+# --- Affichage pandas ---------------------------------------------------------
+pd.set_option("display.float_format", lambda x: f"{x:,.1f}".replace(",", "'"))
+
+# --- Tableaux interactifs (équivalent de DT) ---------------------------------
+itopt.classes = "display compact cell-border"
+itopt.lengthMenu = [10, 25, 50, 100]
+itopt.maxBytes = 0  # ne pas tronquer les grands tableaux
+itopt.language = {
+    "search": "Rechercher :",
+    "lengthMenu": "Afficher _MENU_ lignes",
+    "info": "Lignes _START_ à _END_ sur _TOTAL_",
+    "infoEmpty": "Aucune ligne",
+    "infoFiltered": "(filtré de _MAX_ lignes au total)",
+    "zeroRecords": "Aucun résultat",
+    "emptyTable": "Aucune donnée disponible",
+    "paginate": {"first": "Premier", "last": "Dernier",
+                 "next": "Suivant", "previous": "Précédent"},
+    "buttons": {"pageLength": {"_": "Afficher %d lignes", "-1": "Tout afficher"},
+                "copy": "Copier", "copyTitle": "Copié dans le presse-papier",
+                "copySuccess": {"_": "%d lignes copiées", "1": "1 ligne copiée"}},
+}
+
+
+def dt_table(df: pd.DataFrame, caption: str | None = None, **kwargs):
+    """Tableau interactif standard : recherche, pagination, boutons d'export."""
+    show(
+        df,
+        caption=caption,
+        showIndex=False,
+        buttons=["pageLength", "copyHtml5", "csvHtml5", "excelHtml5"],
+        layout={"topStart": "buttons", "topEnd": "search"},
+        **kwargs,
+    )
+
+
+# --- Graphiques ---------------------------------------------------------------
+VERT_DIREN = "#3A862D"
+BLEU_TITRE = "midnightblue"
+
+plt.rcParams.update({
+    "figure.figsize": (9, 4.5),
+    "figure.dpi": 110,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.titleweight": "bold",
+    "axes.titlecolor": BLEU_TITRE,
+})
+```
+
+```{python}
+#| label: itables-init
+# Charge la librairie des tableaux dans le HTML.
+# Ce bloc ne doit PAS avoir `include: false` (sinon les tableaux ne s'affichent pas).
+# connected=False : la librairie est intégrée au fichier (fonctionne hors ligne).
+init_notebook_mode(all_interactive=False, connected=False)
+```
+
+```{python}
+#| label: read-files
+
+# --- Lecture des données ------------------------------------------------------
+# Les chemins sont relatifs au dossier du fichier .qmd.
+# Remplacer les données d'exemple ci-dessous par les vraies lectures, p.ex. :
+# dict_vars  = pd.read_excel("../RegEner_dictionnaire.xlsx", sheet_name=0)
+# dict_codes = pd.read_excel("../RegEner_dictionnaire.xlsx", sheet_name="Codes")
+
+dict_vars = pd.DataFrame({
+    "VARIABLE": ["EGID", "GEBF", "BESOINS_CH"],
+    "DESCRIPTION": ["Identifiant fédéral du bâtiment",
+                    "Surface de référence énergétique (m2)",
+                    "Besoins de chaleur pour le chauffage (kWh)"],
+    "SOURCE": ["RegBL", "RegBL / CECB", "DGE-DIREN"],
+})
+
+data = pd.DataFrame({
+    "AFFECTATION": ["Habitat collectif", "Habitat individuel",
+                    "Administration", "Écoles", "Commerce"],
+    "N_BATIMENTS": [42_000, 95_000, 3_100, 1_200, 4_800],
+    "BESOINS_GWH": [5_200.4, 3_900.8, 610.2, 340.5, 720.9],
+})
+```
+
+# Contexte {#context}
+
+Objet du document, périmètre et public visé.
+
+<!-- Image : décommenter et adapter le chemin
+![Légende du diagramme](chemin/vers/diagramme.svg){#fig-synthese style="border:1px solid black;padding-top:10px;padding-bottom:10px"}
+-->
+
+Sources de données utilisées :
+
+-   Source 1
+
+-   Source 2
+
+**Important :** limites d'interprétation principales.
+
+Organisation du document :
+
+-   La section [**données**](#donnees) décrit les variables.
+-   La section [**résultats**](#resultats) présente les chiffres principaux.
+-   La section [**catalogue des versions**](#versions) recense l'historique des modifications.
+-   La section [**problèmes connus**](#problemes) recense les limites connues.
+-   La section [**développements futurs**](#devs) présente les améliorations prévues.
+
+## Méthode résumée {.unnumbered}
+
+1.  Étape 1 ;
+
+2.  Étape 2 ;
+
+3.  Étape 3.
+
+# Données {#donnees}
+
+Vue d'ensemble des variables :
+
+```{python}
+#| label: dict-table
+
+# Liens internes : chaque variable renvoie vers sa section (#VARIABLE)
+dict_ref = dict_vars.assign(
+    VARIABLE=lambda d: '<a href="#' + d["VARIABLE"].str.replace("_", "-")
+                       + '">' + d["VARIABLE"] + "</a>"
+)
+dt_table(dict_ref, allow_html=True)
+```
+
+------------------------------------------------------------------------
+
+## Groupe de variables 1 {#grp-1}
+
+Description du groupe.
+
+### EGID {#EGID .unnumbered}
+
+Description de `EGID`.
+
+### GEBF {#GEBF .unnumbered}
+
+Description de `GEBF`.
+
+### VARIABLE\_(X/Y) {#VARIABLE-XY .unnumbered}
+
+<p class="vars-display">
+
+`VARIABLE_X` + `VARIABLE_Y`
+
+</p>
+
+Description commune.
+
+## Groupe de variables 2 {#grp-2}
+
+### BESOINS_CH {#BESOINS-CH .unnumbered}
+
+Description générale.
+
+::: {.panel-tabset .nav-pills}
+#### Cas 1
+
+Texte et formule éventuelle :
+
+$$y = a \cdot x + b$$
+
+#### Cas 2
+
+Texte.
+:::
+
+# Résultats {#resultats}
+
+```{python}
+#| label: calculs
+
+total_gwh = data["BESOINS_GWH"].sum()
+part_logement = (
+    data.loc[data["AFFECTATION"].str.startswith("Habitat"), "BESOINS_GWH"].sum()
+    / total_gwh
+)
+```
+
+Les besoins totaux s'élèvent à **`{python} f"{total_gwh:,.0f}".replace(",", "'")` GWh**, dont `{python} f"{part_logement:.0%}"` pour le logement (voir @fig-besoins et @tbl-besoins).
+
+```{python}
+#| label: fig-besoins
+#| fig-cap: "Besoins de chaleur par affectation (GWh)"
+
+d = data.sort_values("BESOINS_GWH")
+fig, ax = plt.subplots()
+ax.barh(d["AFFECTATION"], d["BESOINS_GWH"], color=VERT_DIREN)
+ax.set_xlabel("GWh")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-besoins
+#| tbl-cap: "Besoins de chaleur par affectation"
+
+dt_table(data)
+```
+
+::: callout-note
+Encadré d'information : hypothèse, précaution d'usage, renvoi, etc.
+:::
+
+# Catalogue des versions {#versions}
+
+## Versions AAAA {.unnumbered}
+
+### vAAAA-MM-JJ {.unnumbered}
+
+-   Modification 1 ;
+
+-   Modification 2.
+
+# Problèmes connus {#problemes}
+
+## Problème 1 {.unnumbered}
+
+Description, cause et conséquence pour l'utilisateur.
+
+# Développements futurs {#devs}
+
+-   Amélioration 1 ;
+
+-   Amélioration 2.
+
+------------------------------------------------------------------------
+
+# Contact {#contact}
+
+Contact de l'unité données et indicateurs de la DGE-DIREN : [stat.energie\@vd.ch](mailto:stat.energie@vd.ch)
+
+Contact générique DGE-DIREN : [info.energie\@vd.ch](mailto:info.energie@vd.ch)
+
+# Annexes {.appendix}
+
+## Annexe A {#annexe-a .unnumbered}
+
+```{python}
+#| label: annexe-table
+
+# dt_table(table_annexe, caption="Légende du tableau")
+```
+
+Document généré le `{python} date.today().strftime("%d.%m.%Y")`.

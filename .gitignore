@@ -1,0 +1,12 @@
+# Fichiers temporaires de Quarto
+*.quarto_ipynb*
+.quarto/
+*_files/
+
+# Rendus
+*.html
+
+# Python
+.venv/
+__pycache__/
+.ipynb_checkpoints/
